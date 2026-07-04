@@ -44,17 +44,37 @@ def _stance(v: str) -> StanceType:
     return mapping.get(v, StanceType.MIXED)
 
 
+
+# Model allocation — cost-optimised per step complexity
+#
+# claude-haiku-4-5-20251001 ($0.80/MTok in · $4/MTok out)
+#   → Steps that are structured extraction with a clear schema: intent analysis,
+#     scoring.  The prompt is explicit, the output is rigid JSON — Haiku nails
+#     this reliably and at a fraction of the price.
+#
+# claude-sonnet-4-6 ($3/MTok in · $15/MTok out)
+#   → Steps that require deep cross-document reasoning or nuanced generation:
+#     fact evaluation (reading N search snippets and adjudicating), and the
+#     recommendation (synthesising success cases + ordered action plan from
+#     evidence).  Sonnet's stronger reasoning pays for itself in quality here.
+#
+# Net effect: ~50 % cost reduction vs running all four calls on Sonnet,
+# with no perceptible quality loss on the lighter steps.
+
+HAIKU  = "claude-haiku-4-5-20251001"   # fast, cheap  — structured tasks
+SONNET = "claude-sonnet-4-6"           # slower, richer — reasoning tasks
+
+
 class RealityCheckAgent:
     def __init__(self):
         self.client = anthropic.AsyncAnthropic(api_key=os.getenv("ANTHROPIC_API_KEY", ""))
         self.searcher = TavilySearch()
-        self.model = "claude-sonnet-4-6"
 
-    async def _call_claude(self, prompt: str, system: str = "") -> str:
-        """Single Claude call with prompt caching on system prompt."""
+    async def _call_claude(self, prompt: str, system: str = "", model: str = SONNET) -> str:
+        """Single Claude call with prompt caching on the system prompt."""
         messages = [{"role": "user", "content": prompt}]
         kwargs: Dict[str, Any] = {
-            "model": self.model,
+            "model": model,
             "max_tokens": 2048,
             "messages": messages,
         }
@@ -103,6 +123,7 @@ class RealityCheckAgent:
             raw_intent = await self._call_claude(
                 INTENT_ANALYSIS_PROMPT.format(topic=topic, statement=user_statement),
                 system="You are a precise cognitive analyst. Always return valid JSON.",
+                model=HAIKU,   # structured extraction — Haiku is sufficient
             )
             intent_data = self._parse_json(raw_intent)
             user_stance_summary = intent_data.get("user_stance_summary", "")
@@ -190,6 +211,7 @@ class RealityCheckAgent:
                     claims_and_results=claims_and_results_str,
                 ),
                 system="You are a rigorous fact-checker. Always return valid JSON arrays.",
+                model=SONNET,  # cross-document reasoning across N search results — needs Sonnet
             )
             eval_data = self._parse_json(raw_eval)
             fact_checks = []
@@ -249,6 +271,7 @@ class RealityCheckAgent:
                     fact_summary=fact_summary,
                 ),
                 system="You are a calibrated assessment engine. Always return valid JSON.",
+                model=HAIKU,   # scoring from a pre-summarised fact list — structured, Haiku is enough
             )
             score_data = self._parse_json(raw_score)
             scores = ScoreBreakdown(
@@ -306,6 +329,7 @@ class RealityCheckAgent:
                     key_facts=key_facts,
                 ),
                 system="You are a pragmatic advisor. Always return valid JSON.",
+                model=SONNET,  # generating grounded success cases + nuanced action plan — needs Sonnet
             )
             rec_data = self._parse_json(raw_rec)
             recommendation = rec_data.get("recommendation", "")
