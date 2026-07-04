@@ -261,8 +261,13 @@ Open **http://localhost:5173**. API docs at **http://localhost:8000/docs**.
    ANTHROPIC_API_KEY   = sk-ant-...
    TAVILY_API_KEY      = tvly-...
    ALLOWED_ORIGINS     = https://your-app.vercel.app
+   RATE_LIMIT          = 10/hour        # optional — per-IP cap on /analyze (default 10/hour)
    ```
 4. Copy the generated service URL
+
+> **Abuse protection:** `/analyze` and `/analyze/stream` are rate-limited per client IP
+> (via `slowapi`, keyed on `X-Forwarded-For` so it works behind Railway's proxy). Tune with
+> the `RATE_LIMIT` env var — e.g. `5/minute`, `20/hour`, or `100/day`. `/health` is never limited.
 
 ### Frontend → Vercel (free)
 
