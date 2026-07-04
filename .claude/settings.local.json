@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mkdir -p /Users/srikardevulapalli/Downloads/srikar-ai-project-july4/backend/agents)",
+      "Bash(mkdir -p /Users/srikardevulapalli/Downloads/srikar-ai-project-july4/frontend/src/components)",
+      "Bash(mkdir -p /Users/srikardevulapalli/Downloads/srikar-ai-project-july4/frontend/public)"
+    ]
+  }
+}
